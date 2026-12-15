@@ -1,0 +1,31 @@
+app:
+  name: "知树翻译 (ZhiShu Reading)"
+  database_path: "data/reading_engine.db"
+  default_language: "en"
+  native_language: "zh-CN"
+
+reading:
+  default_cefr: "B1"
+  default_vocab_size: 5000
+  default_annotation_density: 0.08
+  default_mode: "adaptive" # original | adaptive | intensive
+
+llm:
+  active_profile: "local_qwen"
+  timeout_seconds: 30
+  profiles:
+    local_qwen:
+      label: "Local Qwen 2.5 7B (Ollama)"
+      base_url: "http://localhost:11434/v1"
+      api_key: "ollama"
+      model: "qwen2.5:7b"
+    cloud_qwen:
+      label: "Qwen Plus (DashScope)"
+      base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+      api_key: "${DASHSCOPE_API_KEY}"
+      model: "qwen-plus"
+    cloud_deepseek:
+      label: "DeepSeek Chat"
+      base_url: "https://api.deepseek.com/v1"
+      api_key: "${DEEPSEEK_API_KEY}"
+      model: "deepseek-chat"

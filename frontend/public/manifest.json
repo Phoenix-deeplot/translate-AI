@@ -1,0 +1,9 @@
+{
+  "name": "知树翻译",
+  "short_name": "知树翻译",
+  "description": "个性化英文阅读与自适应学习引擎",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#d97706"
+}

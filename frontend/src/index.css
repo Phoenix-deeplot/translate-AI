@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* Kindle Word Wise inspired inline ruby glosses */
+ruby.word-ruby {
+  ruby-position: over;
+  ruby-align: center;
+}
+
+ruby.word-ruby rt {
+  font-size: 0.56em;
+  font-weight: 500;
+  line-height: 1.1;
+  opacity: 0.72;
+  user-select: none;
+  padding: 0 2px;
+  letter-spacing: -0.01em;
+}
+
+.reading-prose {
+  font-family: Georgia, "Charter", "Times New Roman", "Noto Serif SC", serif;
+  line-height: 2.15;
+  letter-spacing: 0.005em;
+}
+
+.word-token {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background-color 0.12s ease;
+}
+
+.word-token:hover {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

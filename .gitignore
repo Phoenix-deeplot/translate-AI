@@ -1,0 +1,44 @@
+# Python & Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Local AI Model Weights (prevent uploading GBs to Git/Railway)
+*.gguf
+*.bin
+*.safetensors
+models/
+
+# PyInstaller & Desktop Releases
+backend/build/
+backend/dist/
+backend/*.spec
+*.zip
+
+# Stray Node / Frontend build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/node_modules/
+backend/package.json
+backend/package-lock.json
+*.tsbuildinfo
+
+# Local secrets & runtime temp files
+.env
+.env.*
+data/llm_settings.json
+data/tmp/
+data/*.csv
+data/*.zip
+data/*.db-wal
+data/*.db-shm
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
