@@ -1,0 +1,140 @@
+name: Build & Sync Desktop Releases
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Windows Desktop App
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt pywebview pyinstaller
+          pyinstaller --noconfirm --clean --windowed --onedir --name "ZhishuReading" `
+            --add-data "..\frontend\dist;frontend\dist" `
+            --add-data "..\config.yaml;." `
+            --add-data "..\data\reading_engine.db;data" `
+            --collect-data wordfreq `
+            --collect-data simplemma `
+            --collect-all webview `
+            --hidden-import uvicorn.logging `
+            --hidden-import uvicorn.loops.auto `
+            --hidden-import uvicorn.protocols.http.auto `
+            --hidden-import uvicorn.lifespan.on `
+            desktop_app.py
+          Compress-Archive -Path "dist\ZhishuReading\*" -DestinationPath "..\ZhishuReading-Windows-x64.zip" -Force
+
+      - name: Sync to Cloudflare R2
+        if: ${{ secrets.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          aws s3 cp ZhishuReading-Windows-x64.zip "s3://$env:R2_BUCKET/downloads/ZhishuReading-Windows-x64.zip" --endpoint-url "$env:R2_ENDPOINT"
+
+      - name: Sync to Custom Server via SCP
+        if: env.SSH_HOST != ''
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
+        run: |
+          mkdir -p $HOME\.ssh
+          Set-Content -Path $HOME\.ssh\id_rsa -Value $env:SSH_KEY
+          scp -o StrictHostKeyChecking=no ZhishuReading-Windows-x64.zip "$($env:SSH_USER)@$($env:SSH_HOST):$($env:SSH_TARGET_DIR)/ZhishuReading-Windows-x64.zip"
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ZhishuReading-Windows-x64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build macOS Desktop App
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt pywebview pyinstaller
+          pyinstaller --noconfirm --clean --windowed --onedir --name "ZhishuReading" \
+            --add-data "../frontend/dist:frontend/dist" \
+            --add-data "../config.yaml:." \
+            --add-data "../data/reading_engine.db:data" \
+            --collect-data wordfreq \
+            --collect-data simplemma \
+            --collect-all webview \
+            --hidden-import uvicorn.logging \
+            --hidden-import uvicorn.loops.auto \
+            --hidden-import uvicorn.protocols.http.auto \
+            --hidden-import uvicorn.lifespan.on \
+            desktop_app.py
+          cd dist && zip -r "../../ZhishuReading-macOS.zip" "ZhishuReading.app"
+
+      - name: Sync to Cloudflare R2
+        if: ${{ secrets.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          aws s3 cp ZhishuReading-macOS.zip "s3://${R2_BUCKET}/downloads/ZhishuReading-macOS.zip" --endpoint-url "${R2_ENDPOINT}"
+
+      - name: Sync to Custom Server via SCP
+        if: env.SSH_HOST != ''
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          scp -o StrictHostKeyChecking=no ZhishuReading-macOS.zip "${SSH_USER}@${SSH_HOST}:${SSH_TARGET_DIR}/ZhishuReading-macOS.zip"
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ZhishuReading-macOS.zip

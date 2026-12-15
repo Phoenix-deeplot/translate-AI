@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type { AppInfo, DocumentSummary, UserProfile } from '../types';
+import { DownloadModal } from './DownloadModal';
 import { SettingsModal } from './SettingsModal';
 import { SourcesHub } from './SourcesHub';
 import { VocabAndStatsView } from './VocabAndStatsView';
@@ -40,6 +41,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 }) => {
   const [pageTab, setPageTab] = useState<'library' | 'discover' | 'vocab'>('library');
   const [showSettings, setShowSettings] = useState(false);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
 
   // Top global word search state
@@ -228,14 +230,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           {/* Desktop Download CTA (in web_trial) + Settings */}
           <div className="flex items-center gap-2 shrink-0">
             {appInfo?.app_mode === 'web_trial' && (
-              <a
-                href={appInfo.desktop_download_url}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                onClick={() => setShowDownloadModal(true)}
                 className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
               >
                 <Download className="w-3.5 h-3.5" /> 下载桌面版
-              </a>
+              </button>
             )}
             <button
               onClick={() => setShowSettings(true)}
@@ -575,6 +575,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           onProfileChange={onProfileChange}
           onClose={() => setShowSettings(false)}
         />
+      )}
+      {showDownloadModal && appInfo && (
+        <DownloadModal appInfo={appInfo} onClose={() => setShowDownloadModal(false)} />
       )}
     </div>
   );

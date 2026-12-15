@@ -168,6 +168,8 @@ export type ReaderTheme = 'paper' | 'light' | 'dark';
 export interface AppInfo {
   app_mode: 'desktop' | 'web_trial';
   desktop_download_url: string;
+  desktop_mac_url?: string;
+  cn_mirror_url?: string;
   trial_remaining: number;
   trial_limit: number;
   trial_window_hours: number;

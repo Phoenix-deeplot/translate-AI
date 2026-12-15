@@ -5,7 +5,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import APP_MODE, BUNDLE_DIR, DESKTOP_DOWNLOAD_URL, TRIAL_MAX_CALLS, TRIAL_WINDOW_SECONDS
+from .config import (
+    APP_MODE,
+    BUNDLE_DIR,
+    CN_MIRROR_URL,
+    DESKTOP_DOWNLOAD_URL,
+    R2_PUBLIC_BASE_URL,
+    TRIAL_MAX_CALLS,
+    TRIAL_WINDOW_SECONDS,
+)
 from .database import get_db, init_db
 from .routers import ai, documents, profile, settings, sources, vocabulary
 from .routers.sources import seed_default_sources
@@ -96,9 +104,21 @@ def health():
 
 @app.get("/api/v1/app/info")
 def app_info(request: Request):
+    win_url = (
+        f"{R2_PUBLIC_BASE_URL}/downloads/ZhishuReading-Windows-x64.zip"
+        if R2_PUBLIC_BASE_URL
+        else DESKTOP_DOWNLOAD_URL
+    )
+    mac_url = (
+        f"{R2_PUBLIC_BASE_URL}/downloads/ZhishuReading-macOS.zip"
+        if R2_PUBLIC_BASE_URL
+        else DESKTOP_DOWNLOAD_URL
+    )
     return {
         "app_mode": APP_MODE,
-        "desktop_download_url": DESKTOP_DOWNLOAD_URL,
+        "desktop_download_url": win_url,
+        "desktop_mac_url": mac_url,
+        "cn_mirror_url": CN_MIRROR_URL,
         "trial_remaining": get_trial_remaining(request),
         "trial_limit": TRIAL_MAX_CALLS,
         "trial_window_hours": TRIAL_WINDOW_SECONDS // 3600,

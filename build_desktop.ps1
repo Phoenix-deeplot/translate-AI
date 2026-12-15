@@ -27,4 +27,12 @@ Push-Location backend
   desktop_app.py
 Pop-Location
 
-Write-Host "3. Desktop build complete: backend\dist\知树翻译\知树翻译.exe"
+Write-Host "3. Creating distributable zip..."
+Compress-Archive -Path "backend\dist\知树翻译\*" -DestinationPath "ZhishuReading-Windows-x64.zip" -Force
+
+if ($env:DEPLOY_SCP_TARGET) {
+  Write-Host "4. Syncing to server via SCP: $env:DEPLOY_SCP_TARGET"
+  scp ZhishuReading-Windows-x64.zip $env:DEPLOY_SCP_TARGET
+}
+
+Write-Host "Done: ZhishuReading-Windows-x64.zip"

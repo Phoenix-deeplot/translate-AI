@@ -37,5 +37,7 @@ DESKTOP_DOWNLOAD_URL = os.environ.get(
     "DESKTOP_DOWNLOAD_URL",
     CONFIG.get("app", {}).get("desktop_download_url", "https://github.com/zhishu-reading/releases"),
 )
+R2_PUBLIC_BASE_URL = os.environ.get("R2_PUBLIC_BASE_URL", "").rstrip("/")
+CN_MIRROR_URL = os.environ.get("CN_MIRROR_URL", "")
 TRIAL_MAX_CALLS = int(os.environ.get("TRIAL_MAX_CALLS", "3"))
 TRIAL_WINDOW_SECONDS = int(os.environ.get("TRIAL_WINDOW_HOURS", "6")) * 3600
