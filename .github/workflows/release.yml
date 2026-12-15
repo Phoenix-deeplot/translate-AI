@@ -1,9 +1,13 @@
 name: Build & Sync Desktop Releases
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -55,19 +59,8 @@ jobs:
         run: |
           aws s3 cp ZhishuReading-Windows-x64.zip "s3://$env:R2_BUCKET/downloads/ZhishuReading-Windows-x64.zip" --endpoint-url "$env:R2_ENDPOINT"
 
-      - name: Sync to Custom Server via SCP
-        if: env.SSH_HOST != ''
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
-        run: |
-          mkdir -p $HOME\.ssh
-          Set-Content -Path $HOME\.ssh\id_rsa -Value $env:SSH_KEY
-          scp -o StrictHostKeyChecking=no ZhishuReading-Windows-x64.zip "$($env:SSH_USER)@$($env:SSH_HOST):$($env:SSH_TARGET_DIR)/ZhishuReading-Windows-x64.zip"
-
       - name: Upload to GitHub Release
+        if: ${{ github.ref_type == 'tag' }}
         uses: softprops/action-gh-release@v2
         with:
           files: ZhishuReading-Windows-x64.zip
@@ -121,20 +114,8 @@ jobs:
         run: |
           aws s3 cp ZhishuReading-macOS.zip "s3://${R2_BUCKET}/downloads/ZhishuReading-macOS.zip" --endpoint-url "${R2_ENDPOINT}"
 
-      - name: Sync to Custom Server via SCP
-        if: env.SSH_HOST != ''
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
-        run: |
-          mkdir -p ~/.ssh
-          printf "%s\n" "$SSH_KEY" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          scp -o StrictHostKeyChecking=no ZhishuReading-macOS.zip "${SSH_USER}@${SSH_HOST}:${SSH_TARGET_DIR}/ZhishuReading-macOS.zip"
-
       - name: Upload to GitHub Release
+        if: ${{ github.ref_type == 'tag' }}
         uses: softprops/action-gh-release@v2
         with:
           files: ZhishuReading-macOS.zip
