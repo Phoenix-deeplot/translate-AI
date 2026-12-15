@@ -48,7 +48,6 @@ jobs:
           Compress-Archive -Path "dist\ZhishuReading\*" -DestinationPath "..\ZhishuReading-Windows-x64.zip" -Force
 
       - name: Sync to Cloudflare R2
-        if: ${{ secrets.R2_BUCKET != '' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -57,6 +56,10 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:R2_BUCKET)) {
+            Write-Host "R2_BUCKET secret not set, skipping R2 sync."
+            exit 0
+          }
           aws s3 cp ZhishuReading-Windows-x64.zip "s3://$env:R2_BUCKET/downloads/ZhishuReading-Windows-x64.zip" --endpoint-url "$env:R2_ENDPOINT"
 
       - name: Upload to GitHub Release
@@ -103,7 +106,6 @@ jobs:
           cd dist && zip -r "../../ZhishuReading-macOS.zip" "ZhishuReading.app"
 
       - name: Sync to Cloudflare R2
-        if: ${{ secrets.R2_BUCKET != '' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -112,6 +114,10 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          if [ -z "$R2_BUCKET" ]; then
+            echo "R2_BUCKET secret not set, skipping R2 sync."
+            exit 0
+          fi
           aws s3 cp ZhishuReading-macOS.zip "s3://${R2_BUCKET}/downloads/ZhishuReading-macOS.zip" --endpoint-url "${R2_ENDPOINT}"
 
       - name: Upload to GitHub Release
