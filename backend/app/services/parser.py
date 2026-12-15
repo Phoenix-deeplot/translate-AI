@@ -14,8 +14,15 @@ PAGE_NUM_RE = re.compile(r"^\s*(?:Page\s*)?\d{1,4}(?:\s*/\s*\d{1,4})?\s*$", re.I
 SENTENCE_END_RE = re.compile(r'[.!?:;"”’\)\]]\s*$')
 
 
+_HYPHEN_KEEP_PREFIXES = {
+    "self", "well", "non", "pre", "post", "anti", "pro", "semi", "multi", "inter",
+    "over", "under", "high", "low", "long", "short", "real", "full", "half", "mid",
+    "cross", "counter", "re", "co", "ex", "sub", "super", "micro", "macro", "ill",
+}
+
+
 def _dehyphenate(text: str) -> str:
-    """Rejoin soft hyphenated line-breaks (e.g., 'decentral-\\nization' -> 'decentralization')."""
+    """Rejoin soft hyphenated line-breaks and PDF mid-word hyphen+space splits (e.g., 'diffi- culty' -> 'difficulty')."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     # Fix ligatures & zero-width spaces common in PDFs
     text = (
@@ -26,8 +33,18 @@ def _dehyphenate(text: str) -> str:
         .replace("\ufb04", "ffl")
         .replace("\u00ad", "")  # soft hyphen
         .replace("\u200b", "")
+        .replace("\u2010", "-")
+        .replace("\u2011", "-")
     )
-    return re.sub(r"([A-Za-z]{2,})-\s*\n\s*([a-z]{2,})", r"\1\2", text)
+    text = re.sub(r"([A-Za-z]{2,})-\s*\n\s*([a-z]{2,})", r"\1\2", text)
+
+    def _join_broken_space(m: re.Match) -> str:
+        left, right = m.group(1), m.group(2)
+        if left.lower() in _HYPHEN_KEEP_PREFIXES:
+            return m.group(0)
+        return f"{left}{right}"
+
+    return re.sub(r"\b([A-Za-z]{2,})-\s+([a-z]{2,})\b", _join_broken_space, text)
 
 
 def _clean_whitespace(text: str) -> str:

@@ -28,6 +28,9 @@ def update_profile(payload: ProfileUpdate):
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     if "auto_syntax" in updates:
         updates["auto_syntax"] = 1 if updates["auto_syntax"] else 0
+    if "vocab_size" in updates or "cefr_level" in updates:
+        # Reset adaptive offset whenever user explicitly sets vocabulary size or CEFR level
+        updates["vocab_offset"] = 0
     if not updates:
         return get_profile()
 

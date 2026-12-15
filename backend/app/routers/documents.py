@@ -134,6 +134,7 @@ def get_document_reader(
 
         profile = conn.execute("SELECT * FROM user_profile WHERE user_id = 'default'").fetchone()
         vocab_size = profile["vocab_size"]
+        vocab_offset = profile["vocab_offset"] if "vocab_offset" in profile.keys() else 0
         density = profile["annotation_density"]
         mode = profile["reading_mode"]
 
@@ -155,7 +156,9 @@ def get_document_reader(
         phrase_rules = load_phrase_rules(conn) if mode != "original" else []
         enriched = []
         for r in rows:
-            analysis = analyze_paragraph(r["text"], vocab_size, density, mode, conn, phrase_rules)
+            analysis = analyze_paragraph(
+                r["text"], vocab_size, density, mode, conn, phrase_rules, vocab_offset=vocab_offset
+            )
             enriched.append(
                 {
                     "id": r["id"],
@@ -164,6 +167,7 @@ def get_document_reader(
                     "text": r["text"],
                     "word_count": analysis["word_count"],
                     "annotations": analysis["annotations"],
+                    "sentence_hints": analysis.get("sentence_hints", []),
                 }
             )
 

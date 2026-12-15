@@ -86,6 +86,16 @@ def init_db() -> None:
                 log_date TEXT NOT NULL DEFAULT (date('now'))
             );
 
+            CREATE TABLE IF NOT EXISTS prediction_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL, -- false_positive | false_negative | escalate_sentence | pulse_too_many | pulse_just_right | pulse_too_hard
+                lemma TEXT DEFAULT '',
+                document_id INTEGER,
+                paragraph_id INTEGER,
+                zipf REAL DEFAULT 0.0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
             CREATE TABLE IF NOT EXISTS content_sources (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -103,10 +113,12 @@ def init_db() -> None:
             VALUES ('default', 'B1', 5000, 0.08, 'adaptive', 'local_qwen')
             """
         )
-        # Safe migration for existing DBs missing auto_syntax
+        # Safe migration for existing DBs missing auto_syntax or vocab_offset
         cols = [r[1] for r in conn.execute("PRAGMA table_info(user_profile)").fetchall()]
         if "auto_syntax" not in cols:
             conn.execute("ALTER TABLE user_profile ADD COLUMN auto_syntax INTEGER NOT NULL DEFAULT 0")
+        if "vocab_offset" not in cols:
+            conn.execute("ALTER TABLE user_profile ADD COLUMN vocab_offset INTEGER NOT NULL DEFAULT 0")
         conn.commit()
 
 

@@ -116,6 +116,32 @@ export const api = {
       body: JSON.stringify({ words }),
     }),
 
+  prefetchParagraphSemantics: (paragraphs: { paragraph_id: number; text: string }[], domain = 'general') =>
+    request<{ processed: number; error?: string }>('/ai/paragraph-semantic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paragraphs, domain }),
+    }),
+
+  submitPredictionFeedback: (payload: {
+    event_type:
+      | 'false_positive'
+      | 'false_negative'
+      | 'escalate_sentence'
+      | 'pulse_too_many'
+      | 'pulse_just_right'
+      | 'pulse_too_hard';
+    lemma?: string;
+    document_id?: number;
+    paragraph_id?: number;
+    zipf?: number;
+  }) =>
+    request<{ ok: boolean }>('/ai/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
   wordContextAI: (word: string, sentence: string) =>
     request<WordContextAI>('/ai/word-context', {
       method: 'POST',

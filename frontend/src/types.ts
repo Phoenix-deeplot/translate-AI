@@ -78,6 +78,16 @@ export interface WordAnnotation {
   zh_short: string;
 }
 
+export interface SentenceHint {
+  start: number;
+  end: number;
+  text: string;
+  complexity: number;
+  chunks: string[];
+  backbone: string;
+  downgraded_count?: number;
+}
+
 export interface ParagraphItem {
   id: number;
   paragraph_index: number;
@@ -85,6 +95,7 @@ export interface ParagraphItem {
   text: string;
   word_count: number;
   annotations: WordAnnotation[];
+  sentence_hints?: SentenceHint[];
 }
 
 export interface DocumentReaderResponse {

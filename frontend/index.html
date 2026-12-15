@@ -3,30 +3,66 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>知树翻译 — 个性化英文阅读与自适应学习引擎</title>
+    <title>知树翻译 — 个性化英文阅读与自适应学习引擎 | 原文精读 · 离线词典 · AI 语境解析</title>
     <meta
       name="description"
-      content="知树翻译是一款保留英文原文的自适应英文阅读与学习工具，支持词频分级微注、划词与段落按需翻译、长难句主干拆解、arXiv学术论文与英文原版书导入及个人词库沉淀。"
+      content="知树翻译是一款保留英文原文的自适应英文阅读与英语学习工具，内置59,000+离线英汉词典，支持词频分级微注、划词与段落按需翻译、长难句主干拆解、arXiv论文与英文原版书导入及个人词库沉淀。"
     />
     <meta
       name="keywords"
-      content="知树翻译,英文阅读器,自适应英语学习,雅思阅读,论文翻译,词频注释,个人词库,AI阅读助手"
+      content="知树翻译,英文阅读器,自适应英语学习,雅思阅读,英文论文翻译,词频注释,个人词库,AI阅读助手,PDF英文翻译,EPUB英文阅读"
     />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <link rel="canonical" href="https://translate.zhitree.cn/" />
+
+    <!-- Open Graph / Social Sharing -->
     <meta property="og:title" content="知树翻译 — 个性化英文阅读与自适应学习引擎" />
     <meta
       property="og:description"
-      content="在尽量保留英文原文的前提下降低阅读认知成本，支持本地离线词典、AI语境解析与个人词汇积累。"
+      content="保留英文原文的自适应阅读器：59,000+离线词典、词频分级微注、划词与长难句AI拆解，支持Web试用与桌面端下载。"
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://translate.zhitree.cn/" />
     <meta property="og:site_name" content="知树翻译" />
+    <meta property="og:locale" content="zh_CN" />
+
+    <!-- PWA & iOS -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="知树翻译" />
     <meta name="theme-color" content="#f8f7f4" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="manifest" href="/manifest.json" />
+
+    <!-- Structured Data (JSON-LD) for faster search engine indexing -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "知树翻译",
+        "alternateName": "ZhiShu Reading Engine",
+        "url": "https://translate.zhitree.cn/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web, Windows, macOS, iOS",
+        "inLanguage": ["zh-CN", "en"],
+        "description": "保留英文原文的自适应英文阅读与英语学习系统，内置59,000+离线英汉词典，支持词频分级微注、划词翻译、长难句拆解与arXiv论文导入。",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Semantic fallback for search engine crawlers before React hydration -->
+      <main style="max-width:720px;margin:48px auto;padding:0 20px;font-family:system-ui,sans-serif;color:#334155;">
+        <h1>知树翻译 — 个性化英文阅读与自适应学习引擎</h1>
+        <p>在尽量保留英文原文的前提下降低阅读认知成本，内置 59,000+ 离线词库，支持词频分级微注、划词与段落按需翻译、长难句主干拆解、arXiv 学术论文与英文原版书导入。</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

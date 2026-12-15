@@ -1,12 +1,12 @@
 import json
-from typing import Literal
+from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from ..config import APP_MODE
 from ..database import get_db
 from ..services.llm import call_llm_json, list_llm_profiles
-from ..services.nlp import lemmatize_en
+from ..services.nlp import lemmatize_en, normalize_semantic_cache_text
 from ..services.ratelimit import consume_trial_quota
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
@@ -151,6 +151,120 @@ def analyze_paragraph_ai(payload: ParagraphAIRequest, request: Request):
         raise HTTPException(status_code=503, detail=str(exc))
 
 
+class SemanticParagraphItem(BaseModel):
+    paragraph_id: int
+    text: str
+
+
+class ParagraphSemanticRequest(BaseModel):
+    paragraphs: list[SemanticParagraphItem]
+    domain: str = "general"
+
+
+class PredictionFeedbackRequest(BaseModel):
+    event_type: Literal[
+        "false_positive",
+        "false_negative",
+        "escalate_sentence",
+        "pulse_too_many",
+        "pulse_just_right",
+        "pulse_too_hard",
+    ]
+    lemma: str = ""
+    document_id: Optional[int] = None
+    paragraph_id: Optional[int] = None
+    zipf: float = 0.0
+
+
+@router.post("/paragraph-semantic")
+def prefetch_paragraph_semantic(payload: ParagraphSemanticRequest):
+    if APP_MODE == "web_trial":
+        return {"processed": 0, "skipped": "web_trial"}
+
+    system_prompt = (
+        "You are a precision English reading analysis engine. Return valid JSON ONLY.\n"
+        "Analyze the given English paragraph for an intermediate-to-advanced Chinese reader.\n"
+        "1. Extract key vocabulary, idioms, domain terms, and polysemous traps ('units') where contextual meaning matters.\n"
+        "   For each unit, use discrete 1-3 ratings (1=low, 2=medium, 3=high):\n"
+        "   - importance: how critical it is for understanding the sentence\n"
+        "   - guessability: how easily a reader can infer it from context\n"
+        "   - misunderstanding_risk: 3 if surface words look familiar but contextual/idiomatic meaning differs (e.g. 'instrument', 'anything but', 'account for')\n"
+        "2. For complex or long sentences (complexity >= 2), provide chunk boundaries ('chunks') and a concise <=15-char Simplified Chinese 'backbone' (core S-V-O meaning).\n"
+        'Output JSON format: {"units": [{"text": "...", "lemma": "...", "gloss": "2-6字语境义", '
+        '"type": "vocab|idiom|polysemy|term", "importance": 3, "guessability": 1, "misunderstanding_risk": 1}], '
+        '"sentences": [{"text": "...", "complexity": 3, "chunks": ["chunk1", "chunk2"], "backbone": "简短主干"}]}'
+    )
+
+    processed = 0
+    errors: list[str] = []
+    for item in payload.paragraphs[:6]:
+        clean_text = item.text.strip()
+        if len(clean_text.split()) < 6:
+            continue
+        norm_text = normalize_semantic_cache_text(clean_text)
+        user_prompt = json.dumps(
+            {"domain": payload.domain, "text": clean_text[:2500]},
+            ensure_ascii=False,
+        )
+        try:
+            call_llm_json("paragraph_semantic", system_prompt, user_prompt, cache_text=norm_text)
+            processed += 1
+        except Exception as exc:
+            errors.append(str(exc))
+            break
+
+    return {"processed": processed, "error": errors[0] if errors else ""}
+
+
+@router.post("/feedback")
+def submit_prediction_feedback(payload: PredictionFeedbackRequest):
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO prediction_feedback (event_type, lemma, document_id, paragraph_id, zipf)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                payload.event_type,
+                payload.lemma.lower().strip(),
+                payload.document_id,
+                payload.paragraph_id,
+                payload.zipf,
+            ),
+        )
+
+        profile = conn.execute(
+            "SELECT vocab_offset, annotation_density FROM user_profile WHERE user_id = 'default'"
+        ).fetchone()
+        if profile:
+            offset = int(profile["vocab_offset"] or 0)
+            density = float(profile["annotation_density"] or 0.08)
+
+            if payload.event_type == "false_positive":
+                # System annotated a word user already knows -> nudge effective vocab slightly higher
+                offset = min(2500, offset + 40)
+            elif payload.event_type == "false_negative":
+                # User had to look up an unannotated word -> nudge effective vocab slightly lower
+                offset = max(-2000, offset - 60)
+            elif payload.event_type == "pulse_too_many":
+                density = max(0.03, round(density - 0.02, 3))
+                offset = min(2500, offset + 250)
+            elif payload.event_type == "pulse_too_hard":
+                density = min(0.16, round(density + 0.02, 3))
+                offset = max(-2000, offset - 250)
+
+            conn.execute(
+                """
+                UPDATE user_profile
+                SET vocab_offset = ?, annotation_density = ?, updated_at = datetime('now')
+                WHERE user_id = 'default'
+                """,
+                (offset, density),
+            )
+
+    return {"ok": True}
+
+
 @router.post("/selection")
 def analyze_selection(payload: SelectionAIRequest, request: Request):
     remaining = consume_trial_quota(request)
@@ -178,3 +292,117 @@ def analyze_selection(payload: SelectionAIRequest, request: Request):
         return res
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+class SemanticParagraphItem(BaseModel):
+    paragraph_id: int
+    text: str
+
+
+class ParagraphSemanticRequest(BaseModel):
+    paragraphs: list[SemanticParagraphItem]
+    domain: str = "general"
+
+
+class PredictionFeedbackRequest(BaseModel):
+    event_type: Literal[
+        "false_positive",
+        "false_negative",
+        "escalate_sentence",
+        "pulse_too_many",
+        "pulse_just_right",
+        "pulse_too_hard",
+    ]
+    lemma: str = ""
+    document_id: Optional[int] = None
+    paragraph_id: Optional[int] = None
+    zipf: float = 0.0
+
+
+@router.post("/paragraph-semantic")
+def prefetch_paragraph_semantic(payload: ParagraphSemanticRequest):
+    if APP_MODE == "web_trial":
+        return {"processed": 0, "skipped": "web_trial"}
+
+    system_prompt = (
+        "You are a precision English reading analysis engine. Return valid JSON ONLY.\n"
+        "Analyze the given English paragraph for an intermediate-to-advanced Chinese reader.\n"
+        "1. Extract key vocabulary, idioms, domain terms, and polysemous traps ('units') where contextual meaning matters.\n"
+        "   For each unit, use discrete 1-3 ratings (1=low, 2=medium, 3=high):\n"
+        "   - importance: how critical it is for understanding the sentence\n"
+        "   - guessability: how easily a reader can infer it from context\n"
+        "   - misunderstanding_risk: 3 if surface words look familiar but contextual/idiomatic meaning differs (e.g. 'instrument', 'anything but', 'account for')\n"
+        "2. For complex or long sentences (complexity >= 2), provide chunk boundaries ('chunks') and a concise <=15-char Simplified Chinese 'backbone' (core S-V-O meaning).\n"
+        'Output JSON format: {"units": [{"text": "...", "lemma": "...", "gloss": "2-6字语境义", '
+        '"type": "vocab|idiom|polysemy|term", "importance": 3, "guessability": 1, "misunderstanding_risk": 1}], '
+        '"sentences": [{"text": "...", "complexity": 3, "chunks": ["chunk1", "chunk2"], "backbone": "简短主干"}]}'
+    )
+
+    processed = 0
+    errors: list[str] = []
+    for item in payload.paragraphs[:6]:
+        clean_text = item.text.strip()
+        if len(clean_text.split()) < 6:
+            continue
+        norm_text = normalize_semantic_cache_text(clean_text)
+        user_prompt = json.dumps(
+            {"domain": payload.domain, "text": clean_text[:2500]},
+            ensure_ascii=False,
+        )
+        try:
+            call_llm_json("paragraph_semantic", system_prompt, user_prompt, cache_text=norm_text)
+            processed += 1
+        except Exception as exc:
+            errors.append(str(exc))
+            break
+
+    return {"processed": processed, "error": errors[0] if errors else ""}
+
+
+@router.post("/feedback")
+def submit_prediction_feedback(payload: PredictionFeedbackRequest):
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO prediction_feedback (event_type, lemma, document_id, paragraph_id, zipf)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                payload.event_type,
+                payload.lemma.lower().strip(),
+                payload.document_id,
+                payload.paragraph_id,
+                payload.zipf,
+            ),
+        )
+
+        profile = conn.execute(
+            "SELECT vocab_offset, annotation_density FROM user_profile WHERE user_id = 'default'"
+        ).fetchone()
+        if profile:
+            offset = int(profile["vocab_offset"] or 0)
+            density = float(profile["annotation_density"] or 0.08)
+
+            if payload.event_type == "false_positive":
+                # System annotated a word user already knows -> nudge effective vocab slightly higher
+                offset = min(2500, offset + 40)
+            elif payload.event_type == "false_negative":
+                # User had to look up an unannotated word -> nudge effective vocab slightly lower
+                offset = max(-2000, offset - 60)
+            elif payload.event_type == "pulse_too_many":
+                density = max(0.03, round(density - 0.02, 3))
+                offset = min(2500, offset + 250)
+            elif payload.event_type == "pulse_too_hard":
+                density = min(0.16, round(density + 0.02, 3))
+                offset = max(-2000, offset - 250)
+
+            conn.execute(
+                """
+                UPDATE user_profile
+                SET vocab_offset = ?, annotation_density = ?, updated_at = datetime('now')
+                WHERE user_id = 'default'
+                """,
+                (offset, density),
+            )
+
+    return {"ok": True}

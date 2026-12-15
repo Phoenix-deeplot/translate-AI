@@ -50,6 +50,51 @@ const MASTERY_LABELS: Record<number, { label: string; color: string }> = {
 
 const WORD_SPLIT_RE = /([A-Za-z]+(?:[-'][A-Za-z]+)*)/g;
 
+const THEME_TOKENS: Record<
+  ReaderTheme,
+  {
+    page: string;
+    header: string;
+    card: string;
+    muted: string;
+    rtWord: string;
+    rtPhrase: string;
+    kbd: string;
+    border: string;
+  }
+> = {
+  paper: {
+    page: 'bg-[#f6f1e7] text-[#261f18]',
+    header: 'bg-[#f6f1e7]/95 border-[#dfd4be]',
+    card: 'bg-[#fbf8f1] border-[#d8cbb4] text-[#261f18]',
+    muted: 'text-[#665746]',
+    rtWord: 'text-[#5b4936]',
+    rtPhrase: 'text-[#6d4282]',
+    kbd: 'bg-[#e7decb] text-[#3a2f24]',
+    border: 'border-[#dfd4be]',
+  },
+  light: {
+    page: 'bg-[#fcfcfd] text-[#111827]',
+    header: 'bg-white/95 border-slate-200',
+    card: 'bg-white border-slate-200 text-slate-900',
+    muted: 'text-slate-600',
+    rtWord: 'text-slate-600',
+    rtPhrase: 'text-violet-700',
+    kbd: 'bg-slate-200 text-slate-800',
+    border: 'border-slate-200',
+  },
+  dark: {
+    page: 'bg-[#14171d] text-[#e2e8f0]',
+    header: 'bg-[#1a1e26]/95 border-slate-700/80',
+    card: 'bg-[#1e232d] border-slate-700 text-[#e2e8f0]',
+    muted: 'text-[#9aa7bd]',
+    rtWord: 'text-[#a5b4cc]',
+    rtPhrase: 'text-[#c4b5fd]',
+    kbd: 'bg-slate-700 text-slate-100',
+    border: 'border-slate-700/80',
+  },
+};
+
 interface ParagraphBlockProps {
   para: ParagraphItem;
   showChapter: boolean;
@@ -60,6 +105,7 @@ interface ParagraphBlockProps {
   showTranslation: boolean;
   translating: boolean;
   onWordClick: (word: string, paragraphText: string, ann?: WordAnnotation) => void;
+  onQuickMaster: (lemma: string, zipf: number, sentence: string) => void;
   onHoverWord: (ann: WordAnnotation | null, rect?: DOMRect) => void;
   onToggleTranslate: (para: ParagraphItem) => void;
   onAnalyze: (para: ParagraphItem) => void;
@@ -76,6 +122,7 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
     showTranslation,
     translating,
     onWordClick,
+    onQuickMaster,
     onHoverWord,
     onToggleTranslate,
     onAnalyze,
@@ -114,28 +161,63 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
       const isSelected = selectedLemma === ann.lemma;
 
       if (ann.display === 'ruby') {
-        const rtStyle =
+        const inlineGlossColor =
           ann.tier === 'phrase'
             ? theme === 'dark'
-              ? 'text-[#b59ee6]'
+              ? 'text-[#a78bfa]/75'
               : theme === 'paper'
-              ? 'text-[#7c5e8a]'
-              : 'text-violet-700'
+              ? 'text-[#7b528c]/75'
+              : 'text-violet-700/75'
             : theme === 'dark'
-            ? 'text-[#8c96ab]'
+            ? 'text-[#d4a359]/80'
             : theme === 'paper'
-            ? 'text-[#877460]'
-            : 'text-slate-500';
+            ? 'text-[#8c6230]/80'
+            : 'text-amber-800/75';
+
+        const wordUnderline =
+          ann.tier === 'phrase'
+            ? theme === 'dark'
+              ? 'border-b border-[#a78bfa]/35'
+              : 'border-b border-violet-500/30'
+            : theme === 'dark'
+            ? 'border-b border-[#d4a359]/35'
+            : 'border-b border-amber-600/30';
 
         parts.push(
-          <ruby
+          <span
             key={`ann-${ann.start}`}
-            onClick={() => onWordClick(ann.surface, para.text, ann)}
-            className={`word-ruby word-token ${isSelected ? 'bg-blue-500/20' : ''}`}
+            className={`group/gloss inline-flex items-baseline ${isSelected ? 'bg-blue-500/20 rounded' : ''}`}
           >
-            {ann.surface}
-            <rt className={rtStyle}>{ann.zh_short || '·'}</rt>
-          </ruby>
+            <span
+              onClick={() => onWordClick(ann.surface, para.text, ann)}
+              className={`word-token cursor-pointer ${wordUnderline}`}
+            >
+              {ann.surface}
+            </span>
+            {ann.zh_short && (
+              <span
+                className={`ml-0.5 mr-0.5 text-[0.68em] font-sans font-normal select-none inline-flex items-center gap-0.5 ${inlineGlossColor}`}
+              >
+                <span
+                  onClick={() => onWordClick(ann.surface, para.text, ann)}
+                  className="cursor-pointer"
+                >
+                  ⁽{ann.zh_short}⁾
+                </span>
+                <button
+                  type="button"
+                  title="已掌握，不再提示"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onQuickMaster(ann.lemma, ann.zipf, para.text);
+                  }}
+                  className="opacity-0 group-hover/gloss:opacity-100 transition-opacity px-0.5 rounded hover:bg-emerald-500/20 hover:text-emerald-700 dark:hover:text-emerald-300 text-[10px] leading-none"
+                >
+                  ✓
+                </button>
+              </span>
+            )}
+          </span>
         );
       } else if (ann.display === 'highlight') {
         const cueBorder =
@@ -196,9 +278,9 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
     }
 
     return (
-      <div className="group relative">
+      <div className="group relative" data-para-id={para.id}>
         {showChapter && (
-          <h2 className="text-xs font-sans uppercase tracking-wider opacity-55 mb-3 mt-6">
+          <h2 className={`text-xs font-sans font-semibold uppercase tracking-wider mb-3 mt-6 ${THEME_TOKENS[theme].muted}`}>
             {para.chapter_title}
           </h2>
         )}
@@ -206,7 +288,7 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
           <p className="reading-prose flex-1" style={{ fontSize: `${fontSize}px` }}>
             {parts}
           </p>
-          <div className="flex flex-col gap-1 pt-2 opacity-60 sm:opacity-30 group-hover:opacity-100 transition shrink-0">
+          <div className="flex flex-col gap-1 pt-2 opacity-20 sm:opacity-0 group-hover:opacity-100 transition shrink-0">
             <button
               onClick={() => onToggleTranslate(para)}
               disabled={translating}
@@ -227,6 +309,10 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
           </div>
         </div>
 
+        {para.sentence_hints && para.sentence_hints.length > 0 && (
+          <SentenceHintsBar hints={para.sentence_hints} theme={theme} />
+        )}
+
         {showTranslation && translation && (
           <div
             className={`mt-2 pl-3 border-l-2 text-sm leading-relaxed ${
@@ -244,6 +330,77 @@ const ParagraphBlock = React.memo<ParagraphBlockProps>(
     );
   }
 );
+
+const SentenceHintsBar: React.FC<{
+  hints: NonNullable<ParagraphItem['sentence_hints']>;
+  theme: ReaderTheme;
+}> = ({ hints, theme }) => {
+  const [open, setOpen] = useState(false);
+  const firstBackbone = hints.find((h) => h.backbone)?.backbone;
+  return (
+    <div className="mt-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`text-[11px] px-2 py-0.5 rounded-md border transition inline-flex items-center gap-1.5 max-w-full ${
+          theme === 'dark'
+            ? 'border-amber-500/30 text-amber-300/85 hover:bg-amber-500/10'
+            : theme === 'paper'
+            ? 'border-[#b9834b]/35 text-[#8a5d2e] hover:bg-[#b9834b]/10'
+            : 'border-amber-500/30 text-amber-700 hover:bg-amber-50'
+        }`}
+      >
+        <span className="shrink-0 font-medium">
+          {open ? '收起主干与意群' : `主干与意群 (${hints.length})`}
+        </span>
+        {!open && firstBackbone && (
+          <span className="truncate opacity-75">· {firstBackbone}</span>
+        )}
+      </button>
+      {open && (
+        <div
+          className={`mt-1.5 p-2.5 rounded-lg border text-xs space-y-2 ${
+            theme === 'dark'
+              ? 'bg-white/5 border-white/10 text-slate-300'
+              : theme === 'paper'
+              ? 'bg-[#efe6d5]/70 border-[#d6c7b2] text-[#4a3f35]'
+              : 'bg-amber-50/60 border-amber-200/70 text-slate-700'
+          }`}
+        >
+          {hints.map((h, idx) => (
+            <div key={idx} className="space-y-1">
+              {h.backbone && (
+                <div className="font-medium">
+                  <span className="opacity-65 mr-1">主干:</span>
+                  {h.backbone}
+                </div>
+              )}
+              {h.chunks && h.chunks.length > 0 && (
+                <div className="leading-relaxed opacity-90">
+                  <span className="opacity-65 mr-1">意群节奏:</span>
+                  {h.chunks.map((c, ci) => (
+                    <React.Fragment key={ci}>
+                      <span
+                        className={`px-1 py-0.5 rounded ${
+                          theme === 'dark' ? 'bg-white/10' : 'bg-black/5'
+                        }`}
+                      >
+                        {c}
+                      </span>
+                      {ci < h.chunks.length - 1 && (
+                        <span className="mx-1.5 text-amber-600/70 font-bold">│</span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const ReaderView: React.FC<ReaderViewProps> = ({
   docId,
@@ -276,6 +433,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const hoverTimerRef = useRef<number | null>(null);
   const pageStartRef = useRef<number>(Date.now());
   const [lastWpm, setLastWpm] = useState<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     setDraftVocab(profile.vocab_size);
@@ -314,6 +472,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     saved?: boolean;
   } | null>(null);
   const [selectionLoading, setSelectionLoading] = useState(false);
+  const [pulseNotice, setPulseNotice] = useState('');
+  const prefetchedSemIdsRef = useRef<Set<number>>(new Set());
 
   const loadReader = useCallback(
     async (pageOffset: number, triggerAutoGloss = true) => {
@@ -342,6 +502,22 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               }
             }).catch(() => {});
           }
+
+          if (profile.reading_mode !== 'original') {
+            const semTargets = res.paragraphs
+              .slice(0, 5)
+              .filter((p) => p.word_count >= 12 && (!p.sentence_hints || p.sentence_hints.length === 0))
+              .map((p) => ({ paragraph_id: p.id, text: p.text }));
+            if (semTargets.length > 0) {
+              api.prefetchParagraphSemantics(semTargets, res.document.domain)
+                .then((r) => {
+                  if (r.processed > 0) {
+                    api.getDocumentReader(docId, pageOffset, PAGE_SIZE).then(setData);
+                  }
+                })
+                .catch(() => {});
+            }
+          }
         }
         if (profile.auto_syntax && res.paragraphs.length > 0) {
           const firstP = res.paragraphs[0];
@@ -353,7 +529,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         setLoading(false);
       }
     },
-    [docId, profile.auto_syntax]
+    [docId, profile.auto_syntax, profile.reading_mode]
   );
 
   useEffect(() => {
@@ -365,13 +541,75 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     loadReader(offset, true);
   }, [loadReader, offset]);
 
+  // Viewport-based incremental semantic prefetch when scrolling long pages
+  useEffect(() => {
+    if (!data || profile.reading_mode === 'original') return;
+    const paraMap = new Map(data.paragraphs.map((p) => [p.id, p]));
+    let timer: number | null = null;
+    const pendingQueue = new Set<number>();
+
+    const flushQueue = () => {
+      if (pendingQueue.size === 0) return;
+      const batchIds = Array.from(pendingQueue).slice(0, 4);
+      pendingQueue.clear();
+      const targets = batchIds
+        .map((id) => paraMap.get(id))
+        .filter((p): p is ParagraphItem => Boolean(p && p.word_count >= 12))
+        .map((p) => ({ paragraph_id: p.id, text: p.text }));
+      if (targets.length === 0) return;
+      targets.forEach((t) => prefetchedSemIdsRef.current.add(t.paragraph_id));
+      api.prefetchParagraphSemantics(targets, data.document.domain)
+        .then((r) => {
+          if (r.processed > 0) {
+            api.getDocumentReader(docId, offset, PAGE_SIZE).then(setData).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let added = false;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const idAttr = (entry.target as HTMLElement).dataset.paraId;
+          const pid = idAttr ? Number(idAttr) : 0;
+          const para = paraMap.get(pid);
+          if (
+            pid &&
+            para &&
+            para.word_count >= 12 &&
+            !prefetchedSemIdsRef.current.has(pid) &&
+            (!para.sentence_hints || para.sentence_hints.length === 0)
+          ) {
+            pendingQueue.add(pid);
+            added = true;
+          }
+        }
+        if (added) {
+          if (timer) window.clearTimeout(timer);
+          timer = window.setTimeout(flushQueue, 250);
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+
+    const nodes = document.querySelectorAll('[data-para-id]');
+    nodes.forEach((n) => observer.observe(n));
+
+    return () => {
+      observer.disconnect();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [data, docId, offset, profile.reading_mode]);
+
   const handleVocabChange = (newVocab: number) => {
     setDraftVocab(newVocab);
     if (sliderTimerRef.current) window.clearTimeout(sliderTimerRef.current);
     sliderTimerRef.current = window.setTimeout(async () => {
       const updated = await api.updateProfile({ vocab_size: newVocab });
       onProfileChange(updated);
-      loadReader(offset, false);
+      loadReader(offset, true);
     }, 280);
   };
 
@@ -444,6 +682,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     setParaAnalysis(null);
     setSelectionResult(null);
     setAiError('');
+
+    if (!ann || ann.display === 'none') {
+      api.submitPredictionFeedback({
+        event_type: 'false_negative',
+        lemma: word,
+        document_id: docId,
+      }).catch(() => {});
+    }
 
     // Instant 0ms optimistic preview if word annotation is already on the page
     if (ann) {
@@ -525,11 +771,45 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         };
       });
 
+      if (mastery >= 3) {
+        api.submitPredictionFeedback({
+          event_type: 'false_positive',
+          lemma: targetLemma,
+          document_id: docId,
+          zipf: selectedWord.zipf,
+        }).catch(() => {});
+      }
+
       api.updateWordMastery(targetLemma, mastery, {
         example_sentence: selectedSentence.slice(0, 300),
       }).catch(() => {});
     },
-    [selectedWord, selectedSentence]
+    [selectedWord, selectedSentence, docId]
+  );
+
+  const handleQuickMaster = useCallback(
+    (lemma: string, zipf: number, sentence: string) => {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          paragraphs: prev.paragraphs.map((p) => ({
+            ...p,
+            annotations: p.annotations.filter((a) => a.lemma !== lemma),
+          })),
+        };
+      });
+      api.submitPredictionFeedback({
+        event_type: 'false_positive',
+        lemma,
+        document_id: docId,
+        zipf,
+      }).catch(() => {});
+      api.updateWordMastery(lemma, 4, {
+        example_sentence: sentence.slice(0, 300),
+      }).catch(() => {});
+    },
+    [docId]
   );
 
   const handleToggleParaTranslate = async (para: ParagraphItem) => {
@@ -665,17 +945,53 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedWord, handleMarkMastery]);
 
-  const themeClasses = {
-    paper: 'bg-[#f6f1e7] text-[#2c251d]',
-    light: 'bg-[#fcfcfd] text-[#1e293b]',
-    dark: 'bg-[#17191e] text-[#d6dbe5]',
-  }[theme];
+  const t = THEME_TOKENS[theme];
+  const themeClasses = t.page;
+  const headerClasses = t.header;
 
-  const headerClasses = {
-    paper: 'bg-[#f6f1e7]/92 border-[#e3dac7]',
-    light: 'bg-white/92 border-slate-200',
-    dark: 'bg-[#1d2026]/92 border-slate-800',
-  }[theme];
+  const goPrevPage = useCallback(() => {
+    if (offset === 0) return;
+    const next = Math.max(0, offset - PAGE_SIZE);
+    setOffset(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [offset]);
+
+  const goNextPage = useCallback(() => {
+    if (!data || offset + PAGE_SIZE >= data.total_paragraphs) return;
+    const mins = (Date.now() - pageStartRef.current) / 60000;
+    const pageWords = data.paragraphs.reduce((acc, p) => acc + p.word_count, 0);
+    if (mins > 0.15 && pageWords > 30) {
+      const wpm = Math.max(40, Math.min(500, Math.round(pageWords / mins)));
+      setLastWpm(wpm);
+      if (wpm > 240 && profile.vocab_size < 15000) {
+        api.updateProfile({ vocab_size: profile.vocab_size + 500 }).then(onProfileChange);
+      } else if (wpm < 90 && profile.vocab_size > 2000) {
+        api.updateProfile({ vocab_size: profile.vocab_size - 500 }).then(onProfileChange);
+      }
+    }
+    const next = offset + PAGE_SIZE;
+    setOffset(next);
+    api.updateProgress(docId, next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [data, offset, docId, profile.vocab_size, onProfileChange]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return; // Don't flip page while selecting text
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 85 && Math.abs(dy) < 50) {
+      if (dx < 0) goNextPage();
+      else goPrevPage();
+    }
+  };
 
   let lastChapter = '';
   const progressPct = data
@@ -683,7 +999,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     : 0;
 
   return (
-    <div className={`min-h-screen transition-colors duration-200 ${themeClasses}`}>
+    <div className={`min-h-screen pb-16 md:pb-0 transition-colors duration-200 ${themeClasses}`}>
       {/* Top Toolbar */}
       <header className={`sticky top-0 z-20 border-b backdrop-blur ${headerClasses}`}>
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
@@ -929,7 +1245,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         )}
 
         {/* Center Reading Area */}
-        <main className={showToc ? 'lg:col-span-5' : 'lg:col-span-8'} onMouseUp={handleTextMouseUp}>
+        <main
+          className={showToc ? 'lg:col-span-5' : 'lg:col-span-8'}
+          onMouseUp={handleTextMouseUp}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
           <div className="max-w-[68ch] mx-auto">
             {loading && !data ? (
               <div className="py-20 text-center opacity-50 text-sm">正在解析段落...</div>
@@ -950,6 +1271,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       showTranslation={Boolean(visibleTranslations[p.id])}
                       translating={Boolean(translatingIds[p.id])}
                       onWordClick={handleWordClick}
+                      onQuickMaster={handleQuickMaster}
                       onHoverWord={handleHoverWord}
                       onToggleTranslate={handleToggleParaTranslate}
                       onAnalyze={handleAnalyzeParagraph}
@@ -961,47 +1283,62 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
             {/* Pagination */}
             {data && (
-              <div className="mt-12 pt-6 border-t border-black/10 dark:border-white/10 flex items-center justify-between text-xs">
+              <div className={`mt-12 pt-6 border-t flex items-center justify-between text-xs ${t.border}`}>
                 <button
                   disabled={offset === 0}
-                  onClick={() => {
-                    const next = Math.max(0, offset - PAGE_SIZE);
-                    setOffset(next);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/10 disabled:opacity-30"
+                  onClick={goPrevPage}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-35 ${t.border}`}
                 >
                   <ChevronLeft className="w-4 h-4" /> 上一页
                 </button>
-                <span className="opacity-60">
+                <span className={t.muted}>
                   段落 {offset + 1}–{Math.min(offset + PAGE_SIZE, data.total_paragraphs)} /{' '}
                   {data.total_paragraphs}
                   {lastWpm ? ` · ${lastWpm} WPM` : ''}
                 </span>
                 <button
                   disabled={offset + PAGE_SIZE >= data.total_paragraphs}
-                  onClick={() => {
-                    const mins = (Date.now() - pageStartRef.current) / 60000;
-                    const pageWords = data.paragraphs.reduce((acc, p) => acc + p.word_count, 0);
-                    if (mins > 0.15 && pageWords > 30) {
-                      const wpm = Math.max(40, Math.min(500, Math.round(pageWords / mins)));
-                      setLastWpm(wpm);
-                      // Subtle WPM-based adaptive pacing
-                      if (wpm > 240 && profile.vocab_size < 15000) {
-                        api.updateProfile({ vocab_size: profile.vocab_size + 500 }).then(onProfileChange);
-                      } else if (wpm < 90 && profile.vocab_size > 2000) {
-                        api.updateProfile({ vocab_size: profile.vocab_size - 500 }).then(onProfileChange);
-                      }
-                    }
-                    const next = offset + PAGE_SIZE;
-                    setOffset(next);
-                    api.updateProgress(docId, next);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/10 disabled:opacity-30"
+                  onClick={goNextPage}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border disabled:opacity-35 ${t.border}`}
                 >
                   下一页 <ChevronRight className="w-4 h-4" />
                 </button>
+              </div>
+            )}
+
+            {data && (
+              <div className={`mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] ${t.muted}`}>
+                <span>本页辅助体验：</span>
+                {(
+                  [
+                    ['pulse_too_many', '提示太多', '已降低提示密度，减少干扰'],
+                    ['pulse_just_right', '刚刚好', '已记录当前舒适节奏'],
+                    ['pulse_too_hard', '有点吃力', '已提高辅助密度与核心提示'],
+                  ] as const
+                ).map(([evt, label, msg]) => (
+                  <button
+                    key={evt}
+                    onClick={() => {
+                      setPulseNotice('调整中...');
+                      api.submitPredictionFeedback({ event_type: evt, document_id: docId })
+                        .then(() => api.getProfile())
+                        .then((updated) => {
+                          onProfileChange(updated);
+                          setPulseNotice(`${msg}（当前密度 ${Math.round(updated.annotation_density * 100)}%）`);
+                          loadReader(offset, false);
+                        })
+                        .catch(() => setPulseNotice('反馈提交失败，请检查后端连接'));
+                    }}
+                    className={`px-2.5 py-1 rounded-full border transition hover:bg-amber-600/15 ${t.border}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                {pulseNotice && (
+                  <span className="ml-1 text-amber-600 dark:text-amber-400 font-medium">
+                    {pulseNotice}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -1016,13 +1353,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           }`}
         >
           <div
-            className={`lg:sticky lg:top-20 rounded-t-2xl lg:rounded-2xl border p-5 space-y-4 max-h-[68vh] lg:max-h-[82vh] overflow-y-auto shadow-2xl lg:shadow-xs ${
-              theme === 'dark'
-                ? 'bg-[#1e222a] border-slate-700 lg:border-slate-800 text-[#d6dbe5]'
-                : theme === 'paper'
-                ? 'bg-[#fbf8f1] border-[#dfd5c3] text-[#2c251d]'
-                : 'bg-white border-slate-200 text-slate-900'
-            }`}
+            className={`lg:sticky lg:top-20 rounded-t-2xl lg:rounded-2xl border p-5 space-y-4 max-h-[68vh] lg:max-h-[82vh] overflow-y-auto shadow-2xl lg:shadow-xs ${t.card}`}
           >
             {(selectedWord || paraAnalysis || selectionResult) && (
               <div className="flex justify-end lg:hidden -mb-2">
@@ -1125,13 +1456,13 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 )}
               </div>
             ) : !selectedWord ? (
-              <div className="py-10 text-center space-y-2 opacity-60">
-                <BookOpenCheck className="w-7 h-7 mx-auto opacity-50" />
+              <div className="py-10 text-center space-y-2">
+                <BookOpenCheck className={`w-7 h-7 mx-auto ${t.muted}`} />
                 <p className="text-sm font-medium">点击单词查词 · 点击「译 / 析」看段解</p>
-                <p className="text-xs">
-                  快捷键：<kbd className="px-1.5 py-0.5 rounded bg-black/10">1</kbd> 标熟 ·{' '}
-                  <kbd className="px-1.5 py-0.5 rounded bg-black/10">2</kbd> 学习中 ·{' '}
-                  <kbd className="px-1.5 py-0.5 rounded bg-black/10">3</kbd> 不认识
+                <p className={`text-xs ${t.muted}`}>
+                  快捷键：<kbd className={`px-1.5 py-0.5 rounded ${t.kbd}`}>1</kbd> 标熟 ·{' '}
+                  <kbd className={`px-1.5 py-0.5 rounded ${t.kbd}`}>2</kbd> 学习中 ·{' '}
+                  <kbd className={`px-1.5 py-0.5 rounded ${t.kbd}`}>3</kbd> 不认识
                 </p>
               </div>
             ) : (
@@ -1241,6 +1572,42 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         >
           {whisperTip.meaning}
         </div>
+      )}
+
+      {/* Mobile Bottom Reading Action Bar (Thumb-friendly pagination & tools) */}
+      {!selectedWord && !paraAnalysis && !selectionResult && (
+        <nav className={`md:hidden fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur pb-safe ${t.header}`}>
+          <div className="grid grid-cols-5 h-12 items-center text-xs">
+            <button
+              disabled={offset === 0}
+              onClick={goPrevPage}
+              className="flex items-center justify-center gap-0.5 h-full disabled:opacity-35"
+            >
+              <ChevronLeft className="w-4 h-4" /> 上页
+            </button>
+            <button
+              onClick={() => setShowToc(!showToc)}
+              className="flex items-center justify-center gap-1 h-full"
+            >
+              <List className="w-4 h-4" /> 目录
+            </button>
+            <div className={`text-center text-[11px] font-mono ${t.muted}`}>{progressPct}%</div>
+            <button
+              onClick={handleTranslatePage}
+              disabled={pageTranslating}
+              className="flex items-center justify-center gap-1 h-full"
+            >
+              <Languages className="w-4 h-4" /> {pageTranslating ? '...' : '译本页'}
+            </button>
+            <button
+              disabled={!data || offset + PAGE_SIZE >= data.total_paragraphs}
+              onClick={goNextPage}
+              className="flex items-center justify-center gap-0.5 h-full disabled:opacity-35"
+            >
+              下页 <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </nav>
       )}
 
       {/* Floating Selection Toolbar */}
