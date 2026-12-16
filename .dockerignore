@@ -12,8 +12,7 @@ backend/package-lock.json
 build_desktop.ps1
 
 node_modules
-frontend/node_modules
-frontend/dist
+frontend
 *.tsbuildinfo
 
 *.gguf
